@@ -1,6 +1,6 @@
 # Modding Claude Code: litriú and comhrá
 
-Two Claude Code mods: **litriú**, a spellchecker and grammar checker for the prompt box, and **comhrá**, which draws the conversation as chat bubbles. The story of how they came about is in the post: [timwrites.dev/posts/modding-claude-code](https://timwrites.dev/posts/modding-claude-code/).
+Two Claude Code mods: **litriú**, a spellchecker and grammar checker for the prompt box, and **comhrá**, which draws the conversation as chat bubbles. The story of how they came about is in the post: [timwrites.dev/posts/fun-with-claude-code](https://timwrites.dev/posts/fun-with-claude-code/).
 
 - **litriú** (`litriu/`) underlines misspellings as you type, in Irish English (`-ise`, `colour`, and a word list of Hiberno-English such as `craic` and `eejit`), Irish and Greek. A band above the prompt lists each word with up to three fixes, a **Fix all** button and **+ keep** to add it to your own dictionary. Harper checks grammar on top and lists its finds in the same band, each with a mute button. Code spans, paths, URLs, @mentions and identifiers are left alone. Commands: `/spell-add`, `/spell-remove`, `/grammar-unmute`.
 - **comhrá** (`comhra/`) puts your messages in a bubble on the right and Claude's on the left, with the name and the time set into the border, and a small glyph in the gutter beside each tool row. Summaries are dimmed and say they are summaries.
@@ -24,7 +24,7 @@ The Greek list arrives in ISO 8859-7; the script re-encodes it to UTF-8 and spli
 
 To try one for a session, with changes to its files reloading as you save:
 
-1. Clone this repository, or copy `posts/modding-claude-code/` out of it.
+1. Clone this repository, or copy `posts/fun-with-claude-code/` out of it.
 2. For litriú, run `pwsh ./setup.ps1` or `sh ./setup.sh` in the `litriu` folder. comhrá needs nothing.
 3. Run `claude --plugin-dir <path>/litriu`, `claude --plugin-dir <path>/comhra`, or both flags at once.
 
@@ -32,7 +32,7 @@ To install them for good:
 
 1. Clone this repository somewhere it can stay. An install from a folder runs from that folder, not a copy, so moving or deleting it breaks the mod, and editing it changes the mod at the next `/reload-plugins`.
 2. For litriú, run `pwsh ./setup.ps1` or `sh ./setup.sh` in the `litriu` folder.
-3. Install either or both: `claude plugin install litriu --marketplace <path>/posts/modding-claude-code`, and the same with `comhra`. The first one asks to add the folder as a marketplace: answer `y`.
+3. Install either or both: `claude plugin install litriu --marketplace <path>/posts/fun-with-claude-code`, and the same with `comhra`. The first one asks to add the folder as a marketplace: answer `y`.
 
 comhrá puts "You" on your own bubbles. To put your name there instead, add `--config name=Aoife` to its install, or for a `--plugin-dir` session add this to `~/.claude/settings.json`:
 
@@ -44,7 +44,7 @@ Each `tsconfig.json` extends `.claude-plugin/types/tsconfig.json`, which Claude 
 
 ## What it changes on your machine
 
-Nothing outside Claude Code, beyond the dictionaries the setup script writes into `litriu/dict/` (git ignores them). Each mod keeps its saved data in Claude Code's plugin store under `~/.claude/plugins/store/`: litriú your added words and muted grammar rules, comhrá the times of recent messages (the opening of each message is the key, as rows carry no id). To remove them, stop passing `--plugin-dir`, or run `claude plugin uninstall litriu` (and `comhra`) and `claude plugin marketplace remove modding-claude-code`. Then delete their files in the store folder and any `pluginConfigs` entry you added.
+Nothing outside Claude Code, beyond the dictionaries the setup script writes into `litriu/dict/` (git ignores them). Each mod keeps its saved data in Claude Code's plugin store under `~/.claude/plugins/store/`: litriú your added words and muted grammar rules, comhrá the times of recent messages (the opening of each message is the key, as rows carry no id). To remove them, stop passing `--plugin-dir`, or run `claude plugin uninstall litriu` (and `comhra`) and `claude plugin marketplace remove fun-with-claude-code`. Then delete their files in the store folder and any `pluginConfigs` entry you added.
 
 ## Known limits
 

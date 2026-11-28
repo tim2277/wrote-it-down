@@ -1,7 +1,7 @@
 {
-  "name": "modding-claude-code",
+  "name": "fun-with-claude-code",
   "owner": { "name": "Tim" },
-  "description": "The two Claude Code mods from the post at timwrites.dev/posts/modding-claude-code",
+  "description": "The two Claude Code mods from the post at timwrites.dev/posts/fun-with-claude-code",
   "plugins": [
     { "name": "litriu", "source": "./litriu", "description": "Spellchecks the prompt box in Irish English, Irish and Greek, with a grammar checker" },
     { "name": "comhra", "source": "./comhra", "description": "Draws the conversation as bordered chat bubbles" }
