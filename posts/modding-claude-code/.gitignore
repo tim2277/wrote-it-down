@@ -1,0 +1,4 @@
+# Fetched by litriu/setup.ps1 or setup.sh from upstream, never redistributed from here.
+litriu/dict/*.aff
+litriu/dict/*.dic
+!litriu/dict/hiberno.dic

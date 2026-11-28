@@ -1,0 +1,8 @@
+{
+  "name": "comhra",
+  "version": "0.1.0",
+  "description": "Draws the conversation as bordered chat bubbles, yours on the right and Claude's on the left",
+  "userConfig": {
+    "name": { "type": "string", "title": "Your name", "description": "The name on your own bubbles", "default": "You" }
+  }
+}

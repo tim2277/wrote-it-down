@@ -1,0 +1,1 @@
+{ "name": "litriu", "version": "0.1.0", "description": "Spellchecks the prompt box in Irish English, Irish and Greek, and checks its grammar with Harper", "types": "./types/index.d.ts" }
