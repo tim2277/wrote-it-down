@@ -3,7 +3,7 @@
 Two Claude Code mods: **litriú**, a spellchecker and grammar checker for the prompt box, and **comhrá**, which draws the conversation as chat bubbles. The story of how they came about is in the post: [timwrites.dev/posts/fun-with-claude-code](https://timwrites.dev/posts/fun-with-claude-code/).
 
 - **litriú** (`litriu/`) underlines misspellings as you type, in Irish English (`-ise`, `colour`, and a word list of Hiberno-English such as `craic` and `eejit`), Irish and Greek. A band above the prompt lists each word with up to three fixes, a **Fix all** button and **+ keep** to add it to your own dictionary. Harper checks grammar on top and lists its finds in the same band, each with a mute button. Code spans, paths, URLs, @mentions and identifiers are left alone. Commands: `/spell-add`, `/spell-remove`, `/grammar-unmute`.
-- **comhrá** (`comhra/`) puts your messages in a bubble on the right and Claude's on the left, with the name and the time set into the border, and a small glyph in the gutter beside each tool row. Summaries are dimmed and say they are summaries.
+- **comhrá** (`comhra/`) puts your messages in a bubble on the right and Claude's on the left, with the name and the time set into the border, and a small glyph in the gutter beside each tool row. Summaries are dimmed and say they are summaries. The border is drawn as text, so selecting a reply with the mouse copies it too. In fullscreen, `/copy-clean` copies the selection with the borders taken off; anywhere, `/copy` puts the last reply on the clipboard as plain Markdown.
 
 ## What you need
 
@@ -19,6 +19,7 @@ litriú doesn't ship its English, Irish and Greek dictionaries. A setup script d
 | English (SCOWL `en_GB-ise`, used as Irish English) | [en-wl/wordlist releases](https://github.com/en-wl/wordlist/releases/tag/rel-2026.02.25) | 2026.02.25 | SCOWL licence; affix file under Geoff Kuenning's BSD-style licence |
 | Irish (`ga_IE`, hunspell-gaeilge from GaelSpell) | [kscanne/gaelspell releases](https://github.com/kscanne/gaelspell/releases/tag/v5.1) | 5.1 | GPL-2.0-or-later |
 | Greek (`el_GR`) | [LibreOffice dictionaries](https://github.com/LibreOffice/dictionaries/tree/8236765eb34de01083e0554c3ccafa6d8ff1ee18/el_GR), commit `8236765` | 0.9 | MPL 1.1 / GPL 2.0 / LGPL 2.1 |
+| Tech terms (filtered from cspell's software, git, PowerShell, .NET, TypeScript, Node and company-name lists; `setup.ps1` only, so far) | [streetsidesoftware/cspell-dicts](https://github.com/streetsidesoftware/cspell-dicts/tree/498d2b4fe97816860beae66463131fd59be9d133/dictionaries), commit `498d2b4` | per package, listed in `litriu/THIRD_PARTY.md` | MIT |
 
 The Greek list arrives in ISO 8859-7; the script re-encodes it to UTF-8 and splits it into six files, because a mod can't read a file over 4 MiB. Without the dictionaries litriú still loads, names the languages it isn't checking, and checks grammar.
 

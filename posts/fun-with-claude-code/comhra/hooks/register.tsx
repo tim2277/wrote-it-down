@@ -68,15 +68,48 @@ const widthFor = (text: string, title: string, columns: number, share: number) =
   return Math.max(Math.min(longest + CHROME, Math.floor(columns * share)), title.length + CHROME + 2)
 }
 
+// A pipe is required, or a `---` horizontal rule would pass for a one-column table.
+const RULE_CELL = /^\s*:?-+:?\s*$/
+const isTableRule = (line: string) =>
+  line.includes('|') && line.trim().replace(/^\||\|$/g, '').split('|').every(cell => RULE_CELL.test(cell))
+
+// The engine sizes a table to the terminal, not to the Box it sits in, so a bubble any narrower wraps each row.
+// A table's bubble is therefore full width with no padding: the border's two cells fit in the engine's own margin.
+// A fenced block holding a rule line gets one too, which costs width and breaks nothing.
+// A paste keeps its line breaks, so a line wider than the bubble wraps mid-row and box art falls apart: it gets the same.
+const sizeFor = (text: string, title: string, columns: number, share: number, pasted = 0) =>
+  text.split('\n').some(isTableRule) || pasted + QUOTE + CHROME > Math.floor(columns * share)
+    ? { width: columns, padding: 0 }
+    : { width: widthFor(text, title, columns, share), padding: 1 }
+
+// The engine wraps a paste in these tags inside the prompt's text and leaves them for its own row to hide; Markdown draws them as written.
+const PASTE = /<pasted_content\b[^>\n]*>\r?\n?([\s\S]*?)\r?\n?<\\?\/pasted_content\b[^>\n]*>/g
+const PASTE_TAG = /<\\?\/?pasted_content\b[^>\n]*>\r?\n?/g
+
+// Quoted and fenced: Markdown would otherwise join a paste's lines into one paragraph, box-drawn tables and logs included.
+// The fence outruns any backtick run inside, or a fence in the paste would close it early.
+const quotePaste = (_: string, body: string) => {
+  const fence = '`'.repeat(Math.max(3, ...(body.match(/`+/g) ?? []).map(run => run.length + 1)))
+  return `\n\n${[fence, ...body.split(/\r?\n/), fence].map(line => `> ${line}`).join('\n')}\n\n`
+}
+
+// The blockquote's bar and the gap after it.
+const QUOTE = 2
+
+const pastedWidth = (text: string) =>
+  Math.max(0, ...[...text.matchAll(PASTE)].flatMap(([, body = '']) => body.split(/\r?\n/).map(line => line.length)))
+
+const showPastes = (text: string) => text.replace(PASTE, quotePaste).replace(PASTE_TAG, '').trim()
+
 type Ui = ReturnType<CoreEngineInterface['ui']['resolve']>
 
-type BubbleProps = { ui: Ui; title: string; color: string; width: number; align: 'flex-start' | 'flex-end'; text: string; dim?: boolean; isTerminal: boolean }
+type BubbleProps = { ui: Ui; title: string; color: string; width: number; padding?: number; align: 'flex-start' | 'flex-end'; text: string; dim?: boolean; isTerminal: boolean }
 
 // Terminal: the title is a sibling drawn after the bordered Box, painted onto its top border; as a child it was painted
 // first and the border drew over it. Elsewhere there is no border row to paint on (the desktop app drew it over the
 // first line of text) and no column count to size by (bubbles ran off the window), so the title is a plain first row
 // and the app sizes the box.
-const bubble = ({ ui, title, color, width, align, text, dim = false, isTerminal }: BubbleProps) => {
+const bubble = ({ ui, title, color, width, padding = 1, align, text, dim = false, isTerminal }: BubbleProps) => {
   const { Box, Markdown, Text } = ui
   const label = <Text color={color} bold={!dim} dimColor={dim}>{isTerminal ? ` ${title} ` : title}</Text>
   if (!isTerminal) {
@@ -92,7 +125,7 @@ const bubble = ({ ui, title, color, width, align, text, dim = false, isTerminal 
   return (
     <Box flexDirection="column" alignItems={align} marginTop={title ? 1 : 0}>
       <Box width={width} flexDirection="column">
-        <Box borderStyle="round" borderColor={color} borderDimColor={dim} paddingX={1} flexDirection="column">
+        <Box borderStyle="round" borderColor={color} borderDimColor={dim} paddingX={padding} flexDirection="column">
           <Markdown text={text} />
         </Box>
         {title && (
@@ -105,8 +138,35 @@ const bubble = ({ ui, title, color, width, align, text, dim = false, isTerminal 
   )
 }
 
+// A bubble's border is drawn as text, so a mouse selection copies it with the words.
+// One bar and one space of padding each side: a table's own │ sits just inside a padding-0 bubble's border.
+// The second form is a top or bottom border with the selection starting partway along it.
+const BORDER_ROW = /^\s*[╭╰]─.*[╮╯]\s*$|^.*─[╮╯]\s*$/
+const stripBubble = (text: string) =>
+  text
+    .split('\n')
+    .filter(line => !BORDER_ROW.test(line))
+    .map(line => line.replace(/^\s*│ ?/, '').replace(/ ?│\s*$/, '').trimEnd())
+    .join('\n')
+    .trim()
+
 export const register: Register = (on, options) => {
   const you = String(options.name ?? 'You')
+
+  on('session.start', async ($, e, next) => {
+    await $.command
+      .register({ name: 'copy-clean', description: 'Copy the mouse selection without the chat bubble borders' })
+      .catch(err => $.ui.log(`comhra: /copy-clean not registered: ${err}`))
+    return next(e)
+  })
+
+  on('command.run', { command: 'copy-clean' }, async ($, e) => {
+    if (!e.presentation.isFullscreen) return { text: 'Selections are only visible to mods in fullscreen. /copy takes the last reply, border-free.' }
+    const selected = await $.ui.selection()
+    if (!selected?.text.trim()) return { text: 'Nothing selected: highlight some text with the mouse first.' }
+    const copied = await $.ui.copy({ text: stripBubble(selected.text) })
+    return { text: copied.isCopied ? 'Copied, borders off.' : `Not copied: ${copied.reason}.` }
+  })
 
   // A store hiccup must never cost the person their prompt: the time is decoration, the submit isn't.
   on('prompt.submit', async ($, e, next) => {
@@ -134,8 +194,9 @@ export const register: Register = (on, options) => {
     if (!isTyped || e.props.isExpanded) return next(e)
     const at = timeOf(await stamps($, PROMPT_TIMES), e.props.text)
     const title = at ? `${you} · ${clockTime(at)}` : you
-    const width = widthFor(e.props.text, title, e.viewport?.columns ?? 80, 0.75)
-    return bubble({ ui: $.ui.resolve(e), title, color: YOU, width, align: 'flex-end', text: e.props.text, isTerminal: e.surface === 'terminal' })
+    const text = showPastes(e.props.text)
+    const size = sizeFor(text, title, e.viewport?.columns ?? 80, 0.75, pastedWidth(e.props.text))
+    return bubble({ ui: $.ui.resolve(e), title, color: YOU, ...size, align: 'flex-end', text, isTerminal: e.surface === 'terminal' })
   })
 
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
@@ -147,8 +208,8 @@ export const register: Register = (on, options) => {
     const model = first ? modelName(await $.session.model()) : ''
     const time = at ? ` · ${clockTime(at)}` : ''
     const title = isSummary ? `${first ? `${model} · ` : ''}summary${time}` : first ? `${model} ${verbFor(e.props.text)}${time}` : ''
-    const width = widthFor(e.props.text, title, e.viewport?.columns ?? 80, 0.9)
-    return bubble({ ui: $.ui.resolve(e), title, color: CLAUDE, width, align: 'flex-start', text: e.props.text, dim: isSummary, isTerminal: e.surface === 'terminal' })
+    const size = sizeFor(e.props.text, title, e.viewport?.columns ?? 80, 0.9)
+    return bubble({ ui: $.ui.resolve(e), title, color: CLAUDE, ...size, align: 'flex-start', text: e.props.text, dim: isSummary, isTerminal: e.surface === 'terminal' })
   })
 
   // The gutter glyph is cell arithmetic too, and the desktop app draws tool rows its own way: terminal only.

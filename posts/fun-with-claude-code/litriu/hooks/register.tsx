@@ -27,6 +27,10 @@ let greekLoading: Promise<void> | undefined
 
 const dict = ($: EngineInterface, name: string) => $.fs.read(`${$.plugin.root}/dict/${name}`)
 
+// setup.sh doesn't build the tech list yet, and a missing extra must cost only its own words, not English with it.
+const optionalDict = async ($: EngineInterface, name: string) =>
+  (await $.fs.exists(`${$.plugin.root}/dict/${name}`)) ? dict($, name) : ''
+
 const absentLanguages = async ($: EngineInterface) => {
   const absent: Lang[] = []
   for (const [lang, files] of Object.entries(DICTIONARIES) as [Lang, string[]][]) {
@@ -145,8 +149,16 @@ export const register: Register = on => {
       $.ui.log(`litriu: not checking ${list} yet, as the dictionaries aren't downloaded. Run setup.ps1 or setup.sh in ${$.plugin.root}.`)
     }
     if (!absent.includes('en')) {
-      const [aff, dic, hiberno] = await Promise.all([dict($, 'en_GB-ise.aff'), dict($, 'en_GB-ise.dic'), dict($, 'hiberno.dic')])
-      spellers.en = nspell(aff, dic).personal(hiberno)
+      const [aff, dic, hiberno, extra, tech] = await Promise.all([
+        dict($, 'en_GB-ise.aff'),
+        dict($, 'en_GB-ise.dic'),
+        dict($, 'hiberno.dic'),
+        optionalDict($, 'english-extra.dic'),
+        optionalDict($, 'tech.dic'),
+      ])
+      // Never a second `.dictionary()` on English: it recompiles SCOWL's compound rules from what are by then RegExps,
+      // and the empty pattern left behind passes every word, typos included. The tech list's count line would be a word.
+      spellers.en = nspell(aff, dic).personal(hiberno).personal(extra).personal(tech.slice(tech.indexOf('\n') + 1))
       applyUserWords(await userWords($), 'en')
       // The typeahead's form list costs a few hundred ms to build: paid here, not on the first typo.
       couldBecomeWord(spellers.en, 'a')

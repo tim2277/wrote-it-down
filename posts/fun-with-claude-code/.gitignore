@@ -2,3 +2,4 @@
 litriu/dict/*.aff
 litriu/dict/*.dic
 !litriu/dict/hiberno.dic
+!litriu/dict/english-extra.dic
