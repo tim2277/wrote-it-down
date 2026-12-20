@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABC player</title>
+<!-- abcjs (MIT) draws the sheet and plays it through a General MIDI soundfont, one instrument per voice from %%MIDI program. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/abcjs@6.4.4/abcjs-audio.css">
+<script src="https://cdn.jsdelivr.net/npm/abcjs@6.4.4/dist/abcjs-basic-min.js"></script>
+<style>
+  :root {
+    --bg: #111; --panel: #1b1b1b; --edge: #333; --edge-hi: #4a4a4a;
+    --ink: #e8e2d0; --text: #ddd; --dim: #9a9585; --accent: #7fd77f;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: Georgia, "Times New Roman", serif; background: var(--bg); color: var(--text); margin: 0; padding: 2rem 1.5rem 4rem; line-height: 1.5; }
+  main { max-width: 70rem; margin: 0 auto; }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-bottom: .75rem; border-bottom: 1px solid var(--edge); margin-bottom: 1.25rem; }
+  h1 { margin: 0; font-size: 1.75rem; font-weight: normal; color: var(--ink); letter-spacing: .01em; }
+  .sub { color: var(--dim); font-style: italic; font-size: .9rem; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: flex-end; margin-bottom: 1.25rem; }
+  .group { display: flex; flex-direction: column; gap: .3rem; }
+  .group > .label, label.label { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .row { display: flex; gap: .5rem; align-items: center; }
+
+  .controls button, .controls select, .filebtn { font: inherit; font-size: .9rem; color: var(--text); background: var(--panel); border: 1px solid var(--edge-hi); border-radius: 4px; padding: .4rem .8rem; height: 2.2rem; cursor: pointer; }
+  .controls button:hover:not(:disabled), .controls select:hover, .filebtn:hover { border-color: var(--accent); color: #fff; }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, #file:focus-visible + .filebtn { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .controls button:disabled { opacity: .55; cursor: progress; }
+  .controls select { padding-right: .4rem; }
+  #file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .filebtn { display: inline-flex; align-items: center; }
+
+  #audio { margin-bottom: 1.25rem; }
+  #audio .abcjs-inline-audio { background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; height: 40px; }
+  #audio .abcjs-inline-audio .abcjs-midi-progress-background { background: #333; }
+  #audio .abcjs-inline-audio .abcjs-midi-progress-indicator { background: var(--accent); }
+  #audio .abcjs-inline-audio .abcjs-midi-start,
+  #audio .abcjs-inline-audio .abcjs-midi-reset { filter: none; }
+  #audio .abcjs-inline-audio .abcjs-midi-selection { background: var(--accent); }
+  #audio .abcjs-inline-audio .abcjs-btn { color: var(--ink); }
+  #audio .abcjs-inline-audio .abcjs-btn svg path, #audio .abcjs-inline-audio .abcjs-btn svg rect { fill: var(--ink); }
+  #audio .abcjs-inline-audio .abcjs-btn:hover svg path, #audio .abcjs-inline-audio .abcjs-btn:hover svg rect { fill: var(--accent); }
+  #audio .abcjs-inline-audio .abcjs-midi-tempo { background: var(--bg); color: var(--ink); border: 1px solid var(--edge-hi); border-radius: 3px; }
+  #audio .abcjs-inline-audio .abcjs-btn { cursor: pointer; }
+  #audio .abcjs-inline-audio .abcjs-midi-current-tempo, #audio .abcjs-inline-audio .abcjs-midi-clock { color: var(--dim); }
+
+  #notes:not(:empty) { color: var(--dim); font-style: italic; font-size: .95rem; border-left: 2px solid var(--edge-hi); padding: .1rem 0 .1rem 1rem; margin: 0 0 1.25rem; max-width: 60rem; }
+  #notes p { margin: .35rem 0; }
+
+  /* abcjs draws in currentColor, so the ink follows this colour. */
+  #paper { background: var(--panel); color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; padding: 1rem; }
+  #warnings { color: #e9a; font-family: Consolas, monospace; font-size: .85rem; white-space: pre-wrap; margin-top: .75rem; }
+  #warnings:empty { display: none; }
+  .abcjs-highlight { fill: var(--accent); }
+
+  .editor { margin-top: 2rem; }
+  textarea { display: block; width: 100%; height: 14rem; margin-top: .3rem; padding: .75rem; background: var(--panel); color: #cfc; border: 1px solid var(--edge); border-radius: 6px; font-family: Consolas, monospace; font-size: 13px; line-height: 1.45; resize: vertical; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1 id="title">ABC player</h1>
+  <span class="sub" id="name">Open an .abc file, drop one here, or paste ABC below</span>
+</header>
+
+<div class="controls">
+  <div class="group">
+    <span class="label">File</span>
+    <div class="row">
+      <input type="file" id="file" accept=".abc,.txt">
+      <label for="file" class="filebtn">Open .abc…</label>
+    </div>
+  </div>
+  <div class="group">
+    <label class="label" for="font">Soundfont</label>
+    <select id="font">
+      <option value="https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM/">FluidR3 GM</option>
+      <option value="https://paulrosen.github.io/midi-js-soundfonts/MusyngKite/">MusyngKite</option>
+      <option value="https://paulrosen.github.io/midi-js-soundfonts/abcjs/">abcjs default</option>
+    </select>
+  </div>
+  <div class="group">
+    <span class="label">Audio</span>
+    <div class="row"><button id="wav">Download WAV</button><button id="mid">Download MIDI</button></div>
+  </div>
+  <div class="group">
+    <span class="label">Export sheet</span>
+    <div class="row">
+      <select id="theme" aria-label="Sheet colours">
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+      </select>
+      <button id="png">PNG</button>
+      <button id="svg">SVG</button>
+    </div>
+  </div>
+</div>
+
+<div id="audio"></div>
+<div id="notes"></div>
+<div id="paper"></div>
+<div id="warnings"></div>
+
+<div class="editor">
+  <label class="label" for="abc" style="font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)">ABC notation</label>
+  <textarea id="abc" spellcheck="false" placeholder="Open an .abc file, drop one here, or paste ABC"></textarea>
+</div>
+</main>
+<script>
+const abcBox = document.getElementById("abc");
+const fontBox = document.getElementById("font");
+const warnBox = document.getElementById("warnings");
+let fileName = "tune";
+
+const cursor = {
+  onEvent(ev) {
+    try {
+      document.querySelectorAll(".abcjs-highlight").forEach(e => e.classList.remove("abcjs-highlight"));
+      (ev && ev.elements || []).flat(2).forEach(e => e && e.classList && e.classList.add("abcjs-highlight"));
+    } catch (err) { /* highlighting must never stop playback */ }
+  },
+  onFinished() {
+    document.querySelectorAll(".abcjs-highlight").forEach(e => e.classList.remove("abcjs-highlight"));
+  }
+};
+
+const synth = new ABCJS.synth.SynthController();
+synth.load("#audio", cursor, { displayLoop: true, displayRestart: true, displayPlay: true, displayProgress: true, displayWarp: true });
+
+// abcjs prints N: fields as one SVG line that never wraps, so they're shown as paragraphs above the sheet instead.
+function split() {
+  const lines = abcBox.value.split(/\r?\n/);
+  return {
+    notes: lines.filter(l => /^N:/.test(l)).map(l => l.slice(2).trim()),
+    abc: lines.filter(l => !/^N:/.test(l)).join("\n")
+  };
+}
+
+function render() {
+  const { notes, abc } = split();
+  document.getElementById("notes").replaceChildren(...notes.map(t => {
+    const p = document.createElement("p");
+    p.textContent = t;
+    return p;
+  }));
+  const tune = ABCJS.renderAbc("paper", abc, { responsive: "resize", add_classes: true })[0];
+  warnBox.textContent = (tune && tune.warnings || []).join("\n").replace(/<[^>]+>/g, "");
+  if (!tune) return;
+  synth.setTune(tune, false, { soundFontUrl: fontBox.value })
+    .catch(err => { warnBox.textContent = "Audio: " + err; });
+}
+
+function setName(label) {
+  document.getElementById("title").textContent = label || "ABC player";
+}
+
+function load(file) {
+  fileName = file.name.replace(/\.[^.]+$/, "");
+  setName(file.name);
+  document.getElementById("name").textContent = "Loaded from file";
+  file.text().then(t => { abcBox.value = t; render(); });
+}
+
+function save(href, name) {
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+// Busy state for a button; always restored, even when the work throws.
+async function busy(btn, label, work) {
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = label;
+  warnBox.textContent = "";
+  try { await work(); }
+  catch (err) { warnBox.textContent = btn.dataset.what + ": " + (err && err.message || err); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+
+// WAV: a fresh synth, initialised and primed inside the click, so it never depends on the player's state.
+async function downloadWav() {
+  const { abc } = split();
+  const tune = ABCJS.renderAbc(document.createElement("div"), abc, {})[0];
+  if (!tune || !tune.lines || !tune.lines.length) throw new Error("nothing to render");
+  const s = new ABCJS.synth.CreateSynth();
+  await s.init({ visualObj: tune, options: { soundFontUrl: fontBox.value } });
+  await s.prime();
+  const url = s.download();
+  save(url, fileName + ".wav");
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// MIDI: the notes and each voice's %%MIDI program as a Standard MIDI File.
+function downloadMidi() {
+  const { abc } = split();
+  const tune = ABCJS.renderAbc(document.createElement("div"), abc, {})[0];
+  if (!tune || !tune.lines || !tune.lines.length) throw new Error("nothing to render");
+  const bytes = ABCJS.synth.getMidiFile(tune, { midiOutputType: "binary" });
+  const url = URL.createObjectURL(new Blob([bytes], { type: "audio/midi" }));
+  save(url, fileName + ".mid");
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// Sheet: clone the SVG, pin its colours and a background, size it from the viewBox.
+const THEMES = { dark: { bg: "#1b1b1b", ink: "#e8e2d0" }, light: { bg: "#f4f0e6", ink: "#1b1b1b" } };
+
+function sheetSvg() {
+  const src = document.querySelector("#paper svg");
+  if (!src) throw new Error("no sheet to export");
+  const t = THEMES[document.getElementById("theme").value];
+  const vb = src.viewBox && src.viewBox.baseVal && src.viewBox.baseVal.width ? src.viewBox.baseVal : null;
+  const box = vb ? { x: vb.x, y: vb.y, w: vb.width, h: vb.height }
+    : { x: 0, y: 0, w: parseFloat(src.getAttribute("width")) || src.getBBox().width, h: parseFloat(src.getAttribute("height")) || src.getBBox().height };
+  const pad = 20;
+  const svg = src.cloneNode(true);
+  svg.removeAttribute("style");
+  svg.removeAttribute("class");
+  svg.querySelectorAll(".abcjs-highlight").forEach(e => e.classList.remove("abcjs-highlight"));
+  svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  svg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+  svg.setAttribute("viewBox", `${box.x - pad} ${box.y - pad} ${box.w + pad * 2} ${box.h + pad * 2}`);
+  svg.setAttribute("width", box.w + pad * 2);
+  svg.setAttribute("height", box.h + pad * 2);
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  svg.style.color = t.ink;
+  const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  rect.setAttribute("x", box.x - pad); rect.setAttribute("y", box.y - pad);
+  rect.setAttribute("width", box.w + pad * 2); rect.setAttribute("height", box.h + pad * 2);
+  rect.setAttribute("fill", t.bg);
+  svg.insertBefore(rect, svg.firstChild);
+  return { text: new XMLSerializer().serializeToString(svg), w: box.w + pad * 2, h: box.h + pad * 2, theme: document.getElementById("theme").value };
+}
+
+function exportSvg() {
+  const s = sheetSvg();
+  const url = URL.createObjectURL(new Blob([s.text], { type: "image/svg+xml" }));
+  save(url, `${fileName}-sheet-${s.theme}.svg`);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+async function exportPng() {
+  const s = sheetSvg();
+  const scale = 2;
+  const svgUrl = URL.createObjectURL(new Blob([s.text], { type: "image/svg+xml;charset=utf-8" }));
+  try {
+    const img = new Image();
+    img.src = svgUrl;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(s.w * scale);
+    canvas.height = Math.ceil(s.h * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error("canvas too large")), "image/png"));
+    const url = URL.createObjectURL(blob);
+    save(url, `${fileName}-sheet-${s.theme}.png`);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } finally { URL.revokeObjectURL(svgUrl); }
+}
+
+let timer;
+abcBox.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(render, 400); });
+fontBox.addEventListener("change", render);
+document.getElementById("file").addEventListener("change", e => e.target.files[0] && load(e.target.files[0]));
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); e.dataTransfer.files[0] && load(e.dataTransfer.files[0]); });
+
+const wavBtn = document.getElementById("wav"), midBtn = document.getElementById("mid"), pngBtn = document.getElementById("png"), svgBtn = document.getElementById("svg");
+wavBtn.dataset.what = "WAV"; midBtn.dataset.what = "MIDI"; pngBtn.dataset.what = "PNG"; svgBtn.dataset.what = "SVG";
+wavBtn.addEventListener("click", () => busy(wavBtn, "Rendering…", downloadWav));
+midBtn.addEventListener("click", () => busy(midBtn, "Exporting…", async () => downloadMidi()));
+pngBtn.addEventListener("click", () => busy(pngBtn, "Exporting…", exportPng));
+svgBtn.addEventListener("click", () => busy(svgBtn, "Exporting…", async () => exportSvg()));
+</script>
+</body>
+</html>
